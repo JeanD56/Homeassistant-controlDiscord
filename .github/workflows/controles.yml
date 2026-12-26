@@ -33,18 +33,25 @@ jobs:
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     steps:
-      # Juste après un push, raw.githubusercontent.com peut refuser hacs.json, que l'action déclare alors « invalid » sans réessayer.
-      - name: Attendre que hacs.json soit lisible
+      - name: Diagnostic provisoire (lecture de hacs.json comme le fait l'action)
         env:
           URL: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.head_ref || github.ref }}/hacs.json
         run: |
-          for essai in $(seq 20); do
-            code=$(curl -s -o /tmp/hacs.json -w '%{http_code}' "$URL" || true)
-            echo "essai $essai : HTTP $code"
-            if [ "$code" = 200 ] && jq -e . /tmp/hacs.json; then exit 0; fi
-            sleep 15
-          done
-          exit 1
+          cat > /tmp/d.py <<'FIN'
+          import asyncio, os, aiohttp
+          async def main():
+              print("aiohttp", aiohttp.__version__)
+              async with aiohttp.ClientSession() as s:
+                  for i in range(8):
+                      try:
+                          async with s.get(os.environ["URL"]) as r:
+                              print(i, r.status, dict(r.request_info.headers), dict(r.headers), await r.read())
+                      except Exception as e:
+                          print(i, repr(e))
+                      await asyncio.sleep(3)
+          asyncio.run(main())
+          FIN
+          docker run --rm -e URL -v /tmp/d.py:/d.py --entrypoint python3 ghcr.io/hacs/action:main /d.py || true
       - uses: hacs/action@main
         with:
           category: integration
