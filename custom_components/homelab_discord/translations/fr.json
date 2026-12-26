@@ -1,0 +1,129 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Relier le bot Discord",
+        "description": "La connexion est vérifiée tout de suite, sans rien publier dans Discord.",
+        "data": {
+          "url": "Adresse du bot",
+          "token": "Jeton",
+          "machine": "Nom affiché dans Discord"
+        },
+        "data_description": {
+          "url": "Machine et port du bot, par exemple {exemple}.",
+          "token": "Le jeton NOTIFIER_TOKEN du bot, sans « Bearer » devant.",
+          "machine": "Remplace « machine » dans les modèles de message du bot."
+        }
+      },
+      "reconfigure": {
+        "title": "Modifier la connexion au bot",
+        "data": {
+          "url": "Adresse du bot",
+          "token": "Jeton",
+          "machine": "Nom affiché dans Discord"
+        },
+        "data_description": {
+          "url": "Machine et port du bot, par exemple {exemple}.",
+          "token": "Laisser vide pour garder le jeton actuel.",
+          "machine": "Remplace « machine » dans les modèles de message du bot."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Jeton refusé par le bot",
+        "description": "Le bot n'accepte plus le jeton enregistré. Saisir le nouveau.",
+        "data": {
+          "token": "Jeton"
+        },
+        "data_description": {
+          "token": "Le jeton NOTIFIER_TOKEN du bot, sans « Bearer » devant."
+        }
+      }
+    },
+    "error": {
+      "adresse_invalide": "Adresse invalide : elle doit commencer par « http » ou « https ».",
+      "nom_invalide": "Le nom doit faire de 1 à 64 caractères.",
+      "jeton_refuse": "Le bot refuse ce jeton.",
+      "bot_incompatible": "Ce bot ne propose pas l'API attendue : le mettre à jour (1.2.0 au moins).",
+      "injoignable": "Le bot ne répond pas à cette adresse."
+    },
+    "abort": {
+      "reauth_successful": "Nouveau jeton enregistré.",
+      "reconfigure_successful": "Connexion modifiée.",
+      "single_instance_allowed": "Le bot est déjà configuré."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "connexion_discord": {
+        "name": "Connexion à Discord"
+      }
+    }
+  },
+  "selector": {
+    "niveau": {
+      "options": {
+        "info": "Info",
+        "attention": "Attention",
+        "critique": "Critique",
+        "debug": "Débogage"
+      }
+    }
+  },
+  "services": {
+    "envoyer": {
+      "name": "Envoyer au bot Discord",
+      "description": "Envoie une notification au bot, qui la publie dans le salon choisi avec les modèles réglés dans sa page.",
+      "fields": {
+        "message": {
+          "name": "Message",
+          "description": "Texte à publier. Facultatif si un appareil est choisi : « appareil : état » est alors envoyé."
+        },
+        "entity_id": {
+          "name": "Appareil",
+          "description": "Remplit tout seul les champs appareil, pièce, état et unité."
+        },
+        "type": {
+          "name": "Salon",
+          "description": "Salon Discord de destination."
+        },
+        "evenement": {
+          "name": "Type de message",
+          "description": "Choisit l'icône et le modèle utilisés par le bot."
+        },
+        "niveau": {
+          "name": "Gravité",
+          "description": "Couleur du message ; compte aussi pour les seuils du bot."
+        },
+        "detail": {
+          "name": "Niveau de détail",
+          "description": "1 = essentiel, 5 = très bavard. Le bot masque ce qui dépasse le seuil du salon."
+        },
+        "titre": {
+          "name": "Titre",
+          "description": "Facultatif."
+        },
+        "champs": {
+          "name": "Autres champs",
+          "description": "Mots-clés supplémentaires pour les modèles du bot, par exemple ancien_etat. Remplacent ceux de l'appareil."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "bot_non_connecte": {
+      "message": "Le bot Discord n'est pas configuré, ou Home Assistant n'a pas encore pu le joindre."
+    },
+    "entite_inconnue": {
+      "message": "Appareil inconnu : {entite}."
+    },
+    "message_absent": {
+      "message": "Il faut un message ou un appareil."
+    },
+    "notification_refusee": {
+      "message": "Notification refusée par le bot : {erreur}."
+    },
+    "envoi_impossible": {
+      "message": "Envoi au bot Discord impossible : {erreur}."
+    }
+  }
+}

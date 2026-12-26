@@ -1,0 +1,115 @@
+# Blueprint d'automatisation Home Assistant : envoie un événement au bot Discord du homelab, en champs nommés.
+# Demande l'intégration « Bot Discord du homelab » (voir README).
+blueprint:
+  name: Notifier le bot Discord du homelab
+  description: >-
+    Quand un déclencheur se produit, envoie au bot Discord l'appareil, la pièce, l'état et l'état d'avant. Le texte et l'icône
+    se règlent dans la page de réglages du bot, onglet Messages, salon « domotique ».
+  domain: automation
+  source_url: https://github.com/JeanD56/Homeassistant-controlDiscord/blob/main/blueprints/automation/homelab/notifier_discord.yaml
+  homeassistant:
+    min_version: 2026.3.0
+  input:
+    declencheurs:
+      name: Déclencheurs
+      description: Ce qui déclenche l'envoi (de préférence un changement d'état ou une valeur numérique).
+      selector:
+        trigger:
+    conditions:
+      name: Conditions
+      description: Facultatif. L'envoi n'a lieu que si elles sont toutes vraies.
+      default: []
+      selector:
+        condition:
+    evenement:
+      name: Type d'événement
+      description: Détermine l'icône et le modèle de message utilisés par le bot.
+      default: domotique_etat
+      selector:
+        select:
+          options:
+            - label: Changement d'état
+              value: domotique_etat
+            - label: Porte ou fenêtre
+              value: domotique_ouverture
+            - label: Présence ou mouvement
+              value: domotique_presence
+            - label: Mesure (température, humidité…)
+              value: domotique_mesure
+            - label: Batterie faible
+              value: domotique_batterie
+            - label: Fuite, fumée ou intrusion
+              value: domotique_securite
+    niveau:
+      name: Gravité
+      default: info
+      selector:
+        select:
+          options:
+            - label: Info
+              value: info
+            - label: Attention
+              value: attention
+            - label: Critique
+              value: critique
+    detail:
+      name: Niveau de détail
+      description: 1 = essentiel, 5 = très bavard. Le bot masque ce qui dépasse le seuil du salon.
+      default: 1
+      selector:
+        number:
+          min: 1
+          max: 5
+          mode: slider
+    titre:
+      name: Titre
+      description: Facultatif. Modèles Home Assistant acceptés.
+      default: ""
+      selector:
+        text:
+    message:
+      name: Message
+      description: >-
+        Facultatif. Vide : « appareil : état ». Modèles Home Assistant acceptés. C'est le mot-clé {message} du bot.
+      default: ""
+      selector:
+        text:
+          multiline: true
+
+mode: queued
+max: 20
+
+triggers: !input declencheurs
+conditions: !input conditions
+
+variables:
+  evenement: !input evenement
+  niveau: !input niveau
+  detail: !input detail
+  titre: !input titre
+  message_saisi: !input message
+  # Déclencheur sans entité (heure, événement…) : appareil = nom de l'automatisation, états vides.
+  entite: "{{ trigger.entity_id | default('', true) }}"
+  appareil: "{{ (state_attr(entite, 'friendly_name') or entite) if entite else this.attributes.friendly_name }}"
+  piece: "{{ (area_name(entite) or '') if entite else '' }}"
+  etat: "{{ trigger.to_state.state if trigger.to_state is defined and trigger.to_state else '' }}"
+  ancien_etat: "{{ trigger.from_state.state if trigger.from_state is defined and trigger.from_state else '' }}"
+  unite: "{{ (state_attr(entite, 'unit_of_measurement') or '') if entite else '' }}"
+
+actions:
+  - action: homelab_discord.envoyer
+    data:
+      type: domotique
+      evenement: "{{ evenement }}"
+      niveau: "{{ niveau }}"
+      detail: "{{ detail | int(1) }}"
+      titre: "{{ titre }}"
+      message: >-
+        {% if message_saisi | string | trim %}{{ message_saisi }}{% elif etat | string %}{{ appareil }} : {{ etat }}{{
+        ' ' ~ unite if unite else '' }}{% else %}{{ appareil }}{% endif %}
+      champs:
+        appareil: "{{ appareil }}"
+        piece: "{{ piece }}"
+        etat: "{{ etat }}"
+        ancien_etat: "{{ ancien_etat }}"
+        unite: "{{ unite }}"

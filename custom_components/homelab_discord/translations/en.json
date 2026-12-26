@@ -1,0 +1,129 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect the Discord bot",
+        "description": "The connection is checked right away; nothing is posted to Discord.",
+        "data": {
+          "url": "Bot address",
+          "token": "Token",
+          "machine": "Name shown in Discord"
+        },
+        "data_description": {
+          "url": "Host and port of the bot, for example {exemple}.",
+          "token": "The bot's NOTIFIER_TOKEN, without the \"Bearer\" prefix.",
+          "machine": "Used for \"machine\" in the bot's message templates."
+        }
+      },
+      "reconfigure": {
+        "title": "Change the bot connection",
+        "data": {
+          "url": "Bot address",
+          "token": "Token",
+          "machine": "Name shown in Discord"
+        },
+        "data_description": {
+          "url": "Host and port of the bot, for example {exemple}.",
+          "token": "Leave empty to keep the current token.",
+          "machine": "Used for \"machine\" in the bot's message templates."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Token rejected by the bot",
+        "description": "The bot no longer accepts the saved token. Enter the new one.",
+        "data": {
+          "token": "Token"
+        },
+        "data_description": {
+          "token": "The bot's NOTIFIER_TOKEN, without the \"Bearer\" prefix."
+        }
+      }
+    },
+    "error": {
+      "adresse_invalide": "Invalid address: it must start with \"http\" or \"https\".",
+      "nom_invalide": "The name must be 1 to 64 characters long.",
+      "jeton_refuse": "The bot rejects this token.",
+      "bot_incompatible": "This bot does not offer the expected API: update it (1.2.0 or later).",
+      "injoignable": "The bot does not answer at this address."
+    },
+    "abort": {
+      "reauth_successful": "New token saved.",
+      "reconfigure_successful": "Connection updated.",
+      "single_instance_allowed": "The bot is already configured."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "connexion_discord": {
+        "name": "Discord connection"
+      }
+    }
+  },
+  "selector": {
+    "niveau": {
+      "options": {
+        "info": "Info",
+        "attention": "Warning",
+        "critique": "Critical",
+        "debug": "Debug"
+      }
+    }
+  },
+  "services": {
+    "envoyer": {
+      "name": "Send to the Discord bot",
+      "description": "Sends a notification to the bot, which posts it to the chosen channel using its own message templates.",
+      "fields": {
+        "message": {
+          "name": "Message",
+          "description": "Text to post. Optional when a device is chosen: \"device: state\" is sent instead."
+        },
+        "entity_id": {
+          "name": "Device",
+          "description": "Fills in the device, room, state and unit fields."
+        },
+        "type": {
+          "name": "Channel",
+          "description": "Destination Discord channel."
+        },
+        "evenement": {
+          "name": "Message type",
+          "description": "Selects the icon and template used by the bot."
+        },
+        "niveau": {
+          "name": "Severity",
+          "description": "Message colour; also used by the bot's thresholds."
+        },
+        "detail": {
+          "name": "Detail level",
+          "description": "1 = essential, 5 = very verbose. The bot hides anything above the channel's threshold."
+        },
+        "titre": {
+          "name": "Title",
+          "description": "Optional."
+        },
+        "champs": {
+          "name": "Other fields",
+          "description": "Extra keywords for the bot's templates, for example ancien_etat. They override the device's own."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "bot_non_connecte": {
+      "message": "The Discord bot is not configured, or Home Assistant has not reached it yet."
+    },
+    "entite_inconnue": {
+      "message": "Unknown entity: {entite}."
+    },
+    "message_absent": {
+      "message": "A message or a device is required."
+    },
+    "notification_refusee": {
+      "message": "Notification rejected by the bot: {erreur}."
+    },
+    "envoi_impossible": {
+      "message": "Could not send to the Discord bot: {erreur}."
+    }
+  }
+}

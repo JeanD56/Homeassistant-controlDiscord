@@ -1,0 +1,58 @@
+name: Contrôles
+
+# Tests, validation Home Assistant (hassfest) et HACS ; puis, sur main, release si la version du manifest est nouvelle.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  public:   # le dépôt devient public : première validation HACS possible
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - run: pip install -r tests/requirements.txt
+      - run: python -m pytest
+
+  hassfest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: home-assistant/actions/hassfest@master
+
+  hacs:
+    # HACS ne lit que les dépôts publics.
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: hacs/action@main
+        with:
+          category: integration
+
+  release:
+    needs: [tests, hassfest]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: release
+    steps:
+      - uses: actions/checkout@v7
+      - name: Publier la version du manifest si elle ne l'est pas déjà
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$(jq -r .version custom_components/homelab_discord/manifest.json)"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            echo "$tag est déjà publiée"
+          else
+            gh release create "$tag" --target "$GITHUB_SHA" --title "$tag" --generate-notes
+          fi

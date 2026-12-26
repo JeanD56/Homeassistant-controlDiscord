@@ -1,0 +1,53 @@
+# Action homelab_discord.envoyer. Noms et descriptions : translations/. Une fois le bot connecté, les listes « type » et
+# « evenement » sont remplacées par celles qu'il annonce (actions.py) ; celles d'ici servent en attendant.
+envoyer:
+  fields:
+    message:
+      example: La porte du garage est restée ouverte
+      selector:
+        text:
+          multiline: true
+    entity_id:
+      example: binary_sensor.porte_entree
+      selector:
+        entity:
+    type:
+      default: domotique
+      selector:
+        select:
+          mode: dropdown
+          options: [domotique, alertes, demarrages, mises_a_jour, pelican]
+    evenement:
+      example: domotique_ouverture
+      selector:
+        select:
+          mode: dropdown
+          custom_value: true
+          options:
+            - domotique_etat
+            - domotique_ouverture
+            - domotique_presence
+            - domotique_mesure
+            - domotique_batterie
+            - domotique_securite
+    niveau:
+      default: info
+      selector:
+        select:
+          mode: dropdown
+          translation_key: niveau
+          options: [info, attention, critique, debug]
+    detail:
+      default: 1
+      selector:
+        number:
+          min: 1
+          max: 5
+          mode: slider
+    titre:
+      selector:
+        text:
+    champs:
+      example: '{"ancien_etat": "off"}'
+      selector:
+        object:

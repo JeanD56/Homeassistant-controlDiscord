@@ -1,0 +1,4 @@
+# Python 3.14. homeassistant : version avec laquelle l'intégration est testée.
+homeassistant==2026.12.2
+pytest==9.0.3
+pytest-asyncio==1.4.0

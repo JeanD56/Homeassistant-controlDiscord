@@ -1,0 +1,12 @@
+{
+  "domain": "homelab_discord",
+  "name": "Bot Discord du homelab",
+  "codeowners": ["@JeanD56"],
+  "config_flow": true,
+  "documentation": "https://github.com/JeanD56/Homeassistant-controlDiscord",
+  "integration_type": "service",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/JeanD56/Homeassistant-controlDiscord/issues",
+  "single_config_entry": true,
+  "version": "1.0.0"
+}
