@@ -33,6 +33,18 @@ jobs:
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     steps:
+      # Juste après un push, raw.githubusercontent.com peut refuser hacs.json, que l'action déclare alors « invalid » sans réessayer.
+      - name: Attendre que hacs.json soit lisible
+        env:
+          URL: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.head_ref || github.ref }}/hacs.json
+        run: |
+          for essai in $(seq 20); do
+            code=$(curl -s -o /tmp/hacs.json -w '%{http_code}' "$URL" || true)
+            echo "essai $essai : HTTP $code"
+            if [ "$code" = 200 ] && jq -e . /tmp/hacs.json; then exit 0; fi
+            sleep 15
+          done
+          exit 1
       - uses: hacs/action@main
         with:
           category: integration
