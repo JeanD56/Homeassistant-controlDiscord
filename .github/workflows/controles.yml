@@ -33,30 +33,20 @@ jobs:
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     steps:
-      - name: Diagnostic provisoire (lecture de hacs.json comme le fait l'action)
-        env:
-          URL: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.head_ref || github.ref }}/hacs.json
-        run: |
-          cat > /tmp/d.py <<'FIN'
-          import asyncio, os, aiohttp
-          async def main():
-              print("aiohttp", aiohttp.__version__)
-              async with aiohttp.ClientSession() as s:
-                  for i in range(8):
-                      try:
-                          async with s.get(os.environ["URL"]) as r:
-                              print(i, r.status, dict(r.request_info.headers), dict(r.headers), await r.read())
-                      except Exception as e:
-                          print(i, repr(e))
-                      await asyncio.sleep(3)
-          asyncio.run(main())
-          FIN
-          docker run --rm -e URL -v /tmp/d.py:/d.py --entrypoint python3 ghcr.io/hacs/action:main /d.py || true
+      # L'action lit hacs.json une seule fois et déclare « invalid » toute lecture ratée, même si le fichier est bon : un second
+      # essai, qui décide du résultat. Un vrai défaut échoue aux deux.
       - uses: hacs/action@main
-        with:
+        id: essai
+        continue-on-error: true
+        with: &reglages
           category: integration
           # Fiche GitHub (description, sujets) : exigée pour le catalogue public de HACS, pas pour un dépôt personnalisé.
           ignore: description topics
+      - if: steps.essai.outcome == 'failure'
+        run: sleep 45
+      - if: steps.essai.outcome == 'failure'
+        uses: hacs/action@main
+        with: *reglages
 
   release:
     needs: [tests, hassfest]
