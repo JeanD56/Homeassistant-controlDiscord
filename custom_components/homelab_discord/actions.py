@@ -7,16 +7,14 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import ATTR_ENTITY_ID, ATTR_UNIT_OF_MEASUREMENT
 from homeassistant.core import HomeAssistant, ServiceCall, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
-from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import config_validation as cv
-from homeassistant.helpers import device_registry as dr
-from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.service import async_set_service_schema
 from homeassistant.loader import async_get_integration
 from homeassistant.util.yaml import load_yaml_dict
 
 from .api import ErreurBot, JetonRefuse, NotificationRefusee
 from .const import ACTION_ENVOYER, CONF_MACHINE, DOMAIN
+from .entites import piece_de
 
 # Salons, gravités et événements ne sont pas vérifiés ici : le bot fait foi et explique ses refus.
 SCHEMA = vol.Schema({
@@ -38,15 +36,9 @@ def _champs_de_l_entite(hass: HomeAssistant, entity_id: str) -> dict[str, str]:
     if etat is None:
         raise ServiceValidationError(translation_domain=DOMAIN, translation_key="entite_inconnue",
                                      translation_placeholders={"entite": entity_id})
-    piece = None
-    if (entite := er.async_get(hass).async_get(entity_id)) is not None:
-        piece = entite.area_id
-        if piece is None and entite.device_id and (appareil := dr.async_get(hass).async_get(entite.device_id)):
-            piece = appareil.area_id
-    zone = ar.async_get(hass).async_get_area(piece) if piece else None
     return {
         "appareil": etat.name,
-        "piece": zone.name if zone else "",
+        "piece": piece_de(hass, entity_id),
         "etat": etat.state,
         "unite": etat.attributes.get(ATTR_UNIT_OF_MEASUREMENT) or "",
     }

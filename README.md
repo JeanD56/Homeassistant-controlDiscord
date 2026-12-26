@@ -6,8 +6,10 @@ part, non publié : sans lui, ou un service qui respecte l'[API attendue](#api-a
 - Action **Envoyer au bot Discord** (`homelab_discord.envoyer`) : salon, gravité, type de message, titre, texte. Les listes
   viennent du bot. Choisir un appareil remplit son nom, sa pièce, son état et son unité.
 - Entité **Connexion à Discord** : allumée si le bot est connecté, éteinte sinon, indisponible s'il ne répond pas.
+- **Appareils** choisis un par un : le bot peut montrer leur état et leur puissance dans un message Discord tenu à jour, avec des
+  boutons pour les allumer et les éteindre.
 
-Home Assistant 2026.3 ou plus récent ; bot 1.2.0 ou plus récent.
+Home Assistant 2026.3 ou plus récent ; bot 1.2.0 ou plus récent (1.3.0 pour les appareils).
 
 ## Installer avec HACS
 
@@ -37,6 +39,15 @@ Un blueprint d'automatisation envoie en plus l'état d'avant :
 [l'importer](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FJeanD56%2FHomeassistant-controlDiscord%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fhomelab%2Fnotifier_discord.yaml).
 HACS ne l'installe pas.
 
+### Appareils
+
+**Paramètres → Appareils et services → Bot Discord du homelab → Ajouter un appareil** : l'entité, son capteur de puissance s'il
+existe, et les commandes acceptées. Le message Discord (salon, contenu, qui peut appuyer) se règle ensuite dans la page du bot.
+
+- Home Assistant ouvre la liaison : le bot n'a ni son adresse ni un jeton d'accès.
+- Seuls les appareils ajoutés sont envoyés au bot, et seules leurs commandes cochées sont exécutées. Chacune est écrite dans le journal.
+- L'enregistreur (`recorder`), s'il est actif, fournit les mesures des dernières 24 heures.
+
 ## API attendue du bot
 
 HTTP, en-tête `Authorization: Bearer <jeton>` ; `401` si le jeton est faux.
@@ -45,6 +56,16 @@ HTTP, en-tête `Authorization: Bearer <jeton>` ; `401` si le jeton est faux.
   "type", "libelle", "champs"}]}`
 - `POST /notifier` avec `{"type", "machine", "message", "titre", "niveau", "detail", "evenement", "champs"}` → `202` acceptée,
   `400` refusée (`{"erreur": "…"}`), `503` file pleine.
+- `GET /api/v1/liaison` (facultatif, `404` sinon) : WebSocket gardé ouvert par Home Assistant. Messages JSON, instants en secondes
+  Unix :
+
+  | Sens | `genre` | Contenu |
+  |---|---|---|
+  | HA → bot | `appareils` | liste complète `appareils` : `id`, `nom`, `piece`, `sorte` (domaine), `unite`, `actions` (`allumer`, `eteindre`), et les champs d'`etat` |
+  | HA → bot | `etat` | `appareil` (id), `etat`, `depuis`, `mesure` (nombre ou `null`), `instant` |
+  | HA → bot | `historique` | `appareil`, `points` : `[[instant, mesure], …]` |
+  | bot → HA | `commande` | `id`, `appareil`, `action`, `auteur` (`id`, `nom`) |
+  | HA → bot | `resultat` | `id` de la commande, `reussi`, `erreur` |
 
 ## Développer
 

@@ -1,4 +1,8 @@
 # Python 3.14. homeassistant : version avec laquelle l'intégration est testée.
 homeassistant==2026.12.2
+# Historique (recorder) : versions de son manifest.json dans cette version de Home Assistant.
+SQLAlchemy==2.1.9
+fnv-hash-fast==2.0.3
+psutil-home-assistant==0.0.1
 pytest==9.0.3
 pytest-asyncio==1.4.0

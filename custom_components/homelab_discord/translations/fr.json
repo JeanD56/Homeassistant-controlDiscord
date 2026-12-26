@@ -52,6 +52,58 @@
       "single_instance_allowed": "Le bot est déjà configuré."
     }
   },
+  "config_subentries": {
+    "appareil": {
+      "entry_type": "Appareil dans Discord",
+      "initiate_flow": {
+        "user": "Ajouter un appareil",
+        "reconfigure": "Modifier l'appareil"
+      },
+      "step": {
+        "user": {
+          "title": "Choisir un appareil",
+          "description": "Il pourra être montré dans un message Discord, à composer ensuite dans la page du bot (onglet Appareils).",
+          "data": {
+            "entite": "Appareil"
+          },
+          "data_description": {
+            "entite": "Prise, lampe, ventilateur, interrupteur virtuel ou capteur."
+          }
+        },
+        "commandes": {
+          "title": "{nom}",
+          "description": "Le bot ne peut demander que les commandes cochées ici. Qui peut appuyer sur les boutons se choisit dans la page du bot.",
+          "data": {
+            "mesure": "Capteur de puissance",
+            "actions": "Commandes acceptées depuis Discord"
+          },
+          "data_description": {
+            "mesure": "Facultatif : sert à la courbe et à la consommation du jour.",
+            "actions": "Rien de coché : l'appareil est seulement montré."
+          }
+        },
+        "reconfigure": {
+          "title": "{nom}",
+          "description": "Le bot ne peut demander que les commandes cochées ici. Qui peut appuyer sur les boutons se choisit dans la page du bot.",
+          "data": {
+            "mesure": "Capteur de puissance",
+            "actions": "Commandes acceptées depuis Discord"
+          },
+          "data_description": {
+            "mesure": "Facultatif : sert à la courbe et à la consommation du jour.",
+            "actions": "Rien de coché : l'appareil est seulement montré."
+          }
+        }
+      },
+      "error": {
+        "deja_choisi": "Cet appareil est déjà dans la liste."
+      },
+      "abort": {
+        "reconfigure_successful": "Appareil modifié.",
+        "capteur_sans_reglage": "Un capteur n'a rien à régler : le supprimer pour ne plus le montrer."
+      }
+    }
+  },
   "entity": {
     "binary_sensor": {
       "connexion_discord": {
@@ -66,6 +118,12 @@
         "attention": "Attention",
         "critique": "Critique",
         "debug": "Débogage"
+      }
+    },
+    "actions": {
+      "options": {
+        "allumer": "Allumer",
+        "eteindre": "Éteindre"
       }
     }
   },
