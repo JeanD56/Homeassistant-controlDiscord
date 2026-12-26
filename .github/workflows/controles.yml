@@ -36,6 +36,8 @@ jobs:
       - uses: hacs/action@main
         with:
           category: integration
+          # Fiche GitHub (description, sujets) : exigée pour le catalogue public de HACS, pas pour un dépôt personnalisé.
+          ignore: description topics
 
   release:
     needs: [tests, hassfest]
