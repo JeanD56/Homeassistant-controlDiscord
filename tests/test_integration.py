@@ -243,4 +243,4 @@ def test_traductions_completes():
     fr, en = (json.loads((DOSSIER / "translations" / f"{l}.json").read_text(encoding="utf-8")) for l in ("fr", "en"))
     assert _cles(fr) == _cles(en)
     code = "".join(p.read_text(encoding="utf-8") for p in DOSSIER.glob("*.py"))
-    assert set(re.findall(r'translation_key="(\w+)"', code)) <= set(fr["exceptions"]) | {"connexion_discord"}
+    assert set(re.findall(r'translation_key="(\w+)"', code)) <= set(fr["exceptions"]) | set(fr["selector"]) | {"connexion_discord"}

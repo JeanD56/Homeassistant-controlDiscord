@@ -52,6 +52,58 @@
       "single_instance_allowed": "The bot is already configured."
     }
   },
+  "config_subentries": {
+    "appareil": {
+      "entry_type": "Device in Discord",
+      "initiate_flow": {
+        "user": "Add a device",
+        "reconfigure": "Edit device"
+      },
+      "step": {
+        "user": {
+          "title": "Choose a device",
+          "description": "It can then be shown in a Discord message, composed in the bot's page (Appareils tab).",
+          "data": {
+            "entite": "Device"
+          },
+          "data_description": {
+            "entite": "Switch, light, fan, toggle helper or sensor."
+          }
+        },
+        "commandes": {
+          "title": "{nom}",
+          "description": "The bot can only request the commands ticked here. Who may press the buttons is set in the bot's page.",
+          "data": {
+            "mesure": "Power sensor",
+            "actions": "Commands accepted from Discord"
+          },
+          "data_description": {
+            "mesure": "Optional: used for the chart and today's consumption.",
+            "actions": "Nothing ticked: the device is only shown."
+          }
+        },
+        "reconfigure": {
+          "title": "{nom}",
+          "description": "The bot can only request the commands ticked here. Who may press the buttons is set in the bot's page.",
+          "data": {
+            "mesure": "Power sensor",
+            "actions": "Commands accepted from Discord"
+          },
+          "data_description": {
+            "mesure": "Optional: used for the chart and today's consumption.",
+            "actions": "Nothing ticked: the device is only shown."
+          }
+        }
+      },
+      "error": {
+        "deja_choisi": "This device is already in the list."
+      },
+      "abort": {
+        "reconfigure_successful": "Device updated.",
+        "capteur_sans_reglage": "A sensor has nothing to set: delete it to stop showing it."
+      }
+    }
+  },
   "entity": {
     "binary_sensor": {
       "connexion_discord": {
@@ -66,6 +118,12 @@
         "attention": "Warning",
         "critique": "Critical",
         "debug": "Debug"
+      }
+    },
+    "actions": {
+      "options": {
+        "allumer": "Turn on",
+        "eteindre": "Turn off"
       }
     }
   },

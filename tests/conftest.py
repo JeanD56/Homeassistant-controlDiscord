@@ -23,9 +23,16 @@ if BOT_CODE := os.environ.get("BOT_CODE"):
     import bot as code_bot
     import modeles as catalogue   # EVENEMENTS
     from notifications import TYPES
+    try:
+        from liaison import CommandeRefusee, Liaison
+        from panneaux_discord import Panneaux
+    except ModuleNotFoundError as err:
+        if err.name not in ("liaison", "panneaux_discord"):
+            raise
+        CommandeRefusee = Liaison = None   # bot 1.2 : sans appareils
 else:
     import faux_bot as catalogue
-    from faux_bot import TYPES
+    from faux_bot import TYPES, CommandeRefusee, Liaison
 
 JETON = "j" * 40
 
@@ -46,7 +53,9 @@ async def hass(tmp_path):
 
 
 class FauxBot:
-    def __init__(self):
+    def __init__(self, dossier):
+        self.dossier = dossier
+        self.liaison = Liaison() if Liaison else None
         self.file = asyncio.Queue(maxsize=3)
         self.pret = True
         self.jeton = JETON
@@ -55,10 +64,12 @@ class FauxBot:
 
     def _app(self):
         if not BOT_CODE:
-            return catalogue.creer_app(self.file, self.jeton, lambda: self.pret)
+            return catalogue.creer_app(self.file, self.jeton, lambda: self.pret, self.liaison)
         etat = code_bot.Etat()
         etat.est_pret = lambda: self.pret
-        return code_bot.creer_app(self.file, self.jeton, etat)
+        if Liaison is None:
+            return code_bot.creer_app(self.file, self.jeton, etat)
+        return code_bot.creer_app(self.file, self.jeton, etat, panneaux=Panneaux(str(self.dossier / "panneaux.json"), self.liaison))
 
     async def demarrer(self):
         self.serveur = TestServer(self._app(), port=self.port or 0)
@@ -78,8 +89,8 @@ class FauxBot:
 
 
 @pytest.fixture
-async def bot():
-    b = FauxBot()
+async def bot(tmp_path):
+    b = FauxBot(tmp_path)
     await b.demarrer()
     yield b
     await b.arreter()

@@ -60,6 +60,21 @@ class ClientBot:
             raise BotInjoignable("réponse du bot incompréhensible")
         return reponse.status, donnees
 
+    async def liaison(self) -> aiohttp.ClientWebSocketResponse:
+        """WebSocket ouvert avec le bot (voir liaison.py)."""
+        try:
+            async with asyncio.timeout(DELAI.total):
+                return await self._session.ws_connect(self._adresse.with_path("/api/v1/liaison"), headers=self._entetes,
+                                                      heartbeat=30)
+        except aiohttp.WSServerHandshakeError as err:
+            if err.status == 401:
+                raise JetonRefuse("jeton refusé par le bot") from err
+            if err.status == 404:
+                raise BotIncompatible("liaison inconnue du bot : version trop ancienne") from err
+            raise BotInjoignable(f"réponse {err.status} du bot") from err
+        except (aiohttp.ClientError, TimeoutError) as err:
+            raise BotInjoignable(f"pas de réponse du bot ({type(err).__name__})") from err
+
     async def infos(self) -> dict[str, Any]:
         """État du bot, salons, gravités et événements connus."""
         statut, donnees = await self._appel("GET", "/api/v1/infos")

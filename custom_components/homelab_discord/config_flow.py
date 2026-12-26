@@ -1,16 +1,38 @@
-"""Configuration depuis l'interface : ajout, modification, et nouveau jeton quand le bot refuse l'ancien."""
+"""Configuration depuis l'interface : ajout, modification, nouveau jeton quand le bot refuse l'ancien, et choix des appareils
+que les messages Discord peuvent montrer et commander."""
 from collections.abc import Mapping
 from typing import Any
 
 import voluptuous as vol
 
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, ConfigSubentryFlow, SubentryFlowResult
 from homeassistant.const import CONF_TOKEN, CONF_URL
+from homeassistant.core import callback, split_entity_id
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
-from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, TextSelectorType
+from homeassistant.helpers.selector import (
+    EntitySelector,
+    EntitySelectorConfig,
+    SelectSelector,
+    SelectSelectorConfig,
+    SelectSelectorMode,
+    TextSelector,
+    TextSelectorConfig,
+    TextSelectorType,
+)
 
 from .api import BotIncompatible, ClientBot, ErreurBot, JetonRefuse, normaliser_adresse
-from .const import CONF_MACHINE, DOMAIN, MACHINE_DEFAUT, MAX_MACHINE
+from .const import (
+    COMMANDABLES,
+    CONF_ACTIONS,
+    CONF_ENTITE,
+    CONF_MACHINE,
+    CONF_MESURE,
+    DOMAIN,
+    MACHINE_DEFAUT,
+    MAX_MACHINE,
+    SOUS_ENTREE_APPAREIL,
+)
+from .entites import puissance_de
 
 EXEMPLE = {"exemple": "http://192.168.1.10:8790"}   # les traductions ne doivent pas contenir d'adresse
 SECRET = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD, autocomplete="off"))
@@ -23,9 +45,23 @@ SCHEMA = vol.Schema({
 # Modification : le jeton n'est jamais réaffiché ; vide, l'ancien est gardé.
 SCHEMA_MODIFICATION = SCHEMA.extend({vol.Optional(CONF_TOKEN): SECRET})
 
+SCHEMA_ENTITE = vol.Schema({
+    vol.Required(CONF_ENTITE): EntitySelector(EntitySelectorConfig(domain=[*COMMANDABLES, "sensor"])),
+})
+SCHEMA_APPAREIL = vol.Schema({
+    vol.Optional(CONF_MESURE): EntitySelector(EntitySelectorConfig(domain="sensor", device_class="power")),
+    vol.Required(CONF_ACTIONS, default=["allumer", "eteindre"]): SelectSelector(SelectSelectorConfig(
+        options=["allumer", "eteindre"], multiple=True, mode=SelectSelectorMode.LIST, translation_key="actions")),
+})
+
 
 class ConfigurationBot(ConfigFlow, domain=DOMAIN):
     VERSION = 1
+
+    @classmethod
+    @callback
+    def async_get_supported_subentry_types(cls, config_entry: ConfigEntry) -> dict[str, type[ConfigSubentryFlow]]:
+        return {SOUS_ENTREE_APPAREIL: ChoixAppareil}
 
     async def _verifier(self, saisie: dict[str, Any]) -> tuple[dict[str, Any], dict[str, str]]:
         """(données à enregistrer, erreurs par champ). Appelle le bot sans rien publier dans Discord."""
@@ -79,3 +115,47 @@ class ConfigurationBot(ConfigFlow, domain=DOMAIN):
             if not erreurs:
                 return self.async_update_reload_and_abort(entree, data=donnees)
         return self.async_show_form(step_id="reauth_confirm", data_schema=SCHEMA_JETON, errors=erreurs)
+
+
+class ChoixAppareil(ConfigSubentryFlow):
+    """Un appareil visible dans la page du bot : l'entité, puis son capteur de puissance et les commandes acceptées."""
+
+    _entite: str
+
+    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
+        erreurs: dict[str, str] = {}
+        if user_input is not None:
+            self._entite = user_input[CONF_ENTITE]
+            if any(s.unique_id == self._entite for s in self._get_entry().subentries.values()):
+                erreurs[CONF_ENTITE] = "deja_choisi"
+            elif split_entity_id(self._entite)[0] == "sensor":   # rien à commander ; le capteur est sa propre mesure
+                return self._creer({CONF_MESURE: self._entite, CONF_ACTIONS: []})
+            else:
+                return await self.async_step_commandes()
+        return self.async_show_form(step_id="user", errors=erreurs,
+                                    data_schema=self.add_suggested_values_to_schema(SCHEMA_ENTITE, user_input))
+
+    async def async_step_commandes(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
+        if user_input is not None:
+            return self._creer(user_input)
+        return self.async_show_form(step_id="commandes", description_placeholders={"nom": self._nom()},
+                                    data_schema=self.add_suggested_values_to_schema(
+                                        SCHEMA_APPAREIL, {CONF_MESURE: puissance_de(self.hass, self._entite)}))
+
+    async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
+        sous_entree = self._get_reconfigure_subentry()
+        self._entite = sous_entree.data[CONF_ENTITE]
+        if split_entity_id(self._entite)[0] == "sensor":
+            return self.async_abort(reason="capteur_sans_reglage")
+        if user_input is not None:
+            return self.async_update_and_abort(self._get_entry(), sous_entree, title=self._nom(),
+                                               data={CONF_ENTITE: self._entite, **user_input})
+        return self.async_show_form(step_id="reconfigure", description_placeholders={"nom": self._nom()},
+                                    data_schema=self.add_suggested_values_to_schema(SCHEMA_APPAREIL, sous_entree.data))
+
+    def _nom(self) -> str:
+        etat = self.hass.states.get(self._entite)
+        return etat.name if etat else self._entite
+
+    def _creer(self, reglages: dict[str, Any]) -> SubentryFlowResult:
+        return self.async_create_entry(title=self._nom(), data={CONF_ENTITE: self._entite, **reglages}, unique_id=self._entite)
