@@ -34,6 +34,7 @@ else:
     import faux_bot as catalogue
     from faux_bot import TYPES, CommandeRefusee, Liaison
 
+ORDINATEURS = not BOT_CODE or hasattr(Liaison, "_noter_demande")   # bot 1.5
 JETON = "j" * 40
 
 

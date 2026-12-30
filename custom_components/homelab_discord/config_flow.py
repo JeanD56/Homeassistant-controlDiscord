@@ -28,11 +28,12 @@ from .const import (
     CONF_MACHINE,
     CONF_MESURE,
     DOMAIN,
+    DOMAINE_ORDINATEUR,
     MACHINE_DEFAUT,
     MAX_MACHINE,
     SOUS_ENTREE_APPAREIL,
 )
-from .entites import puissance_de
+from .entites import nom_appareil, ordinateur_de, puissance_de
 
 EXEMPLE = {"exemple": "http://192.168.1.10:8790"}   # les traductions ne doivent pas contenir d'adresse
 SECRET = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD, autocomplete="off"))
@@ -46,13 +47,16 @@ SCHEMA = vol.Schema({
 SCHEMA_MODIFICATION = SCHEMA.extend({vol.Optional(CONF_TOKEN): SECRET})
 
 SCHEMA_ENTITE = vol.Schema({
-    vol.Required(CONF_ENTITE): EntitySelector(EntitySelectorConfig(domain=[*COMMANDABLES, "sensor"])),
+    vol.Required(CONF_ENTITE): EntitySelector(EntitySelectorConfig(filter=[
+        {"domain": [*COMMANDABLES, "sensor"]}, {"domain": "button", "integration": DOMAINE_ORDINATEUR}])),
 })
-SCHEMA_APPAREIL = vol.Schema({
-    vol.Optional(CONF_MESURE): EntitySelector(EntitySelectorConfig(domain="sensor", device_class="power")),
+SCHEMA_ORDINATEUR = vol.Schema({
     vol.Required(CONF_ACTIONS, default=["allumer", "eteindre"]): SelectSelector(SelectSelectorConfig(
         options=["allumer", "eteindre"], multiple=True, mode=SelectSelectorMode.LIST, translation_key="actions")),
 })
+SCHEMA_APPAREIL = vol.Schema({
+    vol.Optional(CONF_MESURE): EntitySelector(EntitySelectorConfig(domain="sensor", device_class="power")),
+}).extend(SCHEMA_ORDINATEUR.schema)
 
 
 class ConfigurationBot(ConfigFlow, domain=DOMAIN):
@@ -126,8 +130,12 @@ class ChoixAppareil(ConfigSubentryFlow):
         erreurs: dict[str, str] = {}
         if user_input is not None:
             self._entite = user_input[CONF_ENTITE]
+            if ordinateur := ordinateur_de(self.hass, self._entite):   # un de ses boutons a pu être choisi
+                self._entite = ordinateur.etat
             if any(s.unique_id == self._entite for s in self._get_entry().subentries.values()):
                 erreurs[CONF_ENTITE] = "deja_choisi"
+            elif ordinateur:
+                return await self.async_step_ordinateur()
             elif split_entity_id(self._entite)[0] == "sensor":   # rien à commander ; le capteur est sa propre mesure
                 return self._creer({CONF_MESURE: self._entite, CONF_ACTIONS: []})
             else:
@@ -142,9 +150,17 @@ class ChoixAppareil(ConfigSubentryFlow):
                                     data_schema=self.add_suggested_values_to_schema(
                                         SCHEMA_APPAREIL, {CONF_MESURE: puissance_de(self.hass, self._entite)}))
 
+    async def async_step_ordinateur(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
+        if user_input is not None:
+            return self._creer(user_input)
+        return self.async_show_form(step_id="ordinateur", description_placeholders={"nom": self._nom()},
+                                    data_schema=SCHEMA_ORDINATEUR)
+
     async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
         sous_entree = self._get_reconfigure_subentry()
         self._entite = sous_entree.data[CONF_ENTITE]
+        if CONF_MESURE not in sous_entree.data and ordinateur_de(self.hass, self._entite):
+            return await self.async_step_modifier_ordinateur()
         if split_entity_id(self._entite)[0] == "sensor":
             return self.async_abort(reason="capteur_sans_reglage")
         if user_input is not None:
@@ -153,7 +169,17 @@ class ChoixAppareil(ConfigSubentryFlow):
         return self.async_show_form(step_id="reconfigure", description_placeholders={"nom": self._nom()},
                                     data_schema=self.add_suggested_values_to_schema(SCHEMA_APPAREIL, sous_entree.data))
 
+    async def async_step_modifier_ordinateur(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
+        sous_entree = self._get_reconfigure_subentry()
+        if user_input is not None:
+            return self.async_update_and_abort(self._get_entry(), sous_entree, title=self._nom(),
+                                               data={CONF_ENTITE: self._entite, **user_input})
+        return self.async_show_form(step_id="modifier_ordinateur", description_placeholders={"nom": self._nom()},
+                                    data_schema=self.add_suggested_values_to_schema(SCHEMA_ORDINATEUR, sous_entree.data))
+
     def _nom(self) -> str:
+        if ordinateur_de(self.hass, self._entite):
+            return nom_appareil(self.hass, self._entite)   # « JEAN-PC », et non « JEAN-PC État »
         etat = self.hass.states.get(self._entite)
         return etat.name if etat else self._entite
 

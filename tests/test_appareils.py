@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 import pytest
 from homeassistant.components.recorder import get_instance
-from homeassistant.config_entries import SOURCE_RECONFIGURE, SOURCE_USER
+from homeassistant.config_entries import SOURCE_RECONFIGURE, SOURCE_USER, ConfigSubentry
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
@@ -14,7 +14,7 @@ from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 
 from custom_components.homelab_discord import liaison as liaison_ha
-from conftest import CommandeRefusee, Liaison
+from conftest import CommandeRefusee, Liaison, ORDINATEURS
 from test_integration import ajouter
 
 pytestmark = pytest.mark.skipif(Liaison is None, reason="ce bot ne gère pas les appareils (avant 1.3.0)")
@@ -56,6 +56,35 @@ async def choisir(hass, entree, entite=PRISE, **reglages):
         proposes = {str(c): (c.description or {}).get("suggested_value") for c in r["data_schema"].schema}
         assert proposes["mesure"] == WATTS   # trouvé sur le même appareil
         r = await flux.async_configure(r["flow_id"], {"mesure": WATTS, "actions": ["allumer", "eteindre"], **reglages})
+    await hass.async_block_till_done()
+    return r
+
+
+def ordinateur(hass, prise=True):
+    """Entités du composant « Ordinateur », sans son code : c'est leur forme dans le registre qui compte."""
+    registre = er.async_get(hass)
+    appareil = dr.async_get(hass).async_get_or_create(config_entry_id=hass.config_entries.async_entries("homelab_discord")[0].entry_id,
+                                                      identifiers={("ordinateur", "x")}, name="JEAN-PC")
+    ids = {}
+    for domaine, cle in [("sensor", "etat"), ("button", "allumer"), ("button", "eteindre")] + [("sensor", "puissance")] * prise:
+        ids[cle] = registre.async_get_or_create(domaine, "ordinateur", f"x_{cle}", translation_key=cle, device_id=appareil.id,
+                                                suggested_object_id=f"jean_pc_{cle}",
+                                                original_device_class="power" if cle == "puissance" else None).entity_id
+    hass.states.async_set(ids["etat"], "allume", {"friendly_name": "JEAN-PC État"})
+    for bouton in ("allumer", "eteindre"):
+        hass.states.async_set(ids[bouton], "unknown")
+    if prise:
+        hass.states.async_set(ids["puissance"], "87", {"unit_of_measurement": "W"})
+    return ids
+
+
+async def choisir_ordinateur(hass, entree, entite, actions=("allumer", "eteindre")):
+    flux = hass.config_entries.subentries
+    r = await flux.async_init((entree.entry_id, "appareil"), context={"source": SOURCE_USER})
+    r = await flux.async_configure(r["flow_id"], {"entite": entite})
+    if r["type"] is FlowResultType.FORM and not r["errors"]:
+        assert (r["step_id"], r["description_placeholders"]) == ("ordinateur", {"nom": "JEAN-PC"})
+        r = await flux.async_configure(r["flow_id"], {"actions": list(actions)})
     await hass.async_block_till_done()
     return r
 
@@ -157,3 +186,71 @@ async def test_historique(hass, historique, bot, entree):
     await jusqu_a(lambda: any(len(a.points) > 3 for a in bot.liaison.appareils.values()))
     [a] = bot.liaison.appareils.values()
     assert [v for _, v in a.points][:4] == [10, 20, None, 30]
+
+
+@pytest.mark.parametrize("choisie", ["etat", "eteindre"])
+async def test_ordinateur(hass, bot, entree, choisie):
+    ids, appuis = ordinateur(hass), []
+    hass.services.async_register("button", "press", lambda appel: appuis.append(appel.data["entity_id"]))
+    r = await choisir_ordinateur(hass, entree, ids[choisie])
+    assert (r["title"], r["data"]) == ("JEAN-PC", {"entite": ids["etat"], "actions": ["allumer", "eteindre"]})
+    await jusqu_a(lambda: bot.liaison.appareils)
+    [a] = bot.liaison.appareils.values()
+    assert (a.nom, a.sorte, a.etat, a.unite, a.mesure, a.actions) == ("JEAN-PC", "ordinateur", "on", "W", 87, ("allumer", "eteindre"))
+    for etat, attendu in (("ne_repond_pas", "ne_repond_pas"), ("eteint", "off"), ("allume", "on")):
+        hass.states.async_set(ids["etat"], etat)
+        await jusqu_a(lambda: a.etat == attendu)
+    await commander(bot, a.id, "eteindre")
+    await commander(bot, a.id, "allumer")
+    assert appuis == [ids["eteindre"], ids["allumer"]]
+    assert hass.appels == []   # jamais la prise
+    assert (await choisir_ordinateur(hass, entree, ids["allumer"]))["errors"] == {"entite": "deja_choisi"}
+
+
+async def test_ordinateur_commandes_et_modification(hass, bot, entree):
+    ids = ordinateur(hass, prise=False)
+    hass.services.async_register("button", "press", lambda appel: None)
+    await choisir_ordinateur(hass, entree, ids["etat"], ["allumer"])
+    await jusqu_a(lambda: bot.liaison.appareils)
+    [ident] = bot.liaison.appareils
+    assert (bot.liaison.appareils[ident].actions, bot.liaison.appareils[ident].unite) == (("allumer",), "")
+    bot.liaison.appareils[ident].actions = ("allumer", "eteindre")
+    with pytest.raises(CommandeRefusee, match="n'autorise pas"):
+        await commander(bot, ident, "eteindre")
+
+    flux = hass.config_entries.subentries
+    r = await flux.async_init((entree.entry_id, "appareil"), context={"source": SOURCE_RECONFIGURE, "subentry_id": ident})
+    assert r["step_id"] == "modifier_ordinateur"
+    r = await flux.async_configure(r["flow_id"], {"actions": ["eteindre"]})
+    assert r["reason"] == "reconfigure_successful"
+    await jusqu_a(lambda: bot.liaison.appareils[ident].actions == ("eteindre",))
+
+    er.async_get(hass).async_update_entity(ids["etat"], new_entity_id="sensor.autre_nom")   # renommé, puis prise ajoutée
+    hass.states.async_set("sensor.autre_nom", "eteint")
+    with patch.object(type(hass.services), "async_call", side_effect=HomeAssistantError("ordinateur injoignable")):
+        with pytest.raises(CommandeRefusee):
+            await commander(bot, ident, "eteindre")
+
+
+@pytest.mark.skipif(not ORDINATEURS, reason="ce bot ne suit pas les arrêts d'ordinateurs (avant 1.5.0)")
+async def test_ordinateur_arret_suivi(hass, bot, entree):
+    ids = ordinateur(hass)
+    await choisir_ordinateur(hass, entree, ids["etat"])
+    await jusqu_a(lambda: bot.liaison.appareils)
+    [a] = bot.liaison.appareils.values()
+    assert not a.arret_suivi   # « Ordinateur » 0.3.0 : pas d'attribut
+    rien = {"arret_demande": None, "dernier_arret": None, "dernier_arret_le": None}
+    fini = {"dernier_arret": "annule", "dernier_arret_le": "2026-12-30T21:00:00+00:00"}
+    for attributs, attendu in ((rien, None), (fini | {"arret_demande": "2026-12-30T21:05:00+00:00"}, (1798664700, None)),
+                               (rien | fini, (1798664400, "annule")), (rien | fini | {"dernier_arret": "futur"}, None)):
+        hass.states.async_set(ids["etat"], "allume", attributs)
+        await jusqu_a(lambda: a.arret_suivi and a.arret == attendu)
+
+
+async def test_capteur_d_etat_deja_choisi_reste_un_capteur(hass, bot, entree):
+    ids = ordinateur(hass)
+    hass.config_entries.async_add_subentry(entree, ConfigSubentry(
+        data={"entite": ids["etat"], "mesure": ids["etat"], "actions": []}, subentry_type="appareil", title="État", unique_id=ids["etat"]))
+    await jusqu_a(lambda: bot.liaison.appareils)
+    [a] = bot.liaison.appareils.values()
+    assert (a.sorte, a.etat, a.actions) == ("sensor", "allume", ())

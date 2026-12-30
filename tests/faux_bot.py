@@ -46,11 +46,19 @@ class Liaison:
                 self._ws = None
         return ws
 
+    @staticmethod
+    def _lire_arret(appareil, d):
+        appareil.arret_suivi, arret = "arret" in d, d.get("arret")
+        appareil.arret = (arret["instant"], arret["resultat"]) if arret else None
+
     def _recevoir(self, d):
         if d["genre"] == "appareils":
             self.appareils = {a["id"]: SimpleNamespace(**{**a, "actions": tuple(a["actions"])}, points=[]) for a in d["appareils"]}
+            for a in d["appareils"]:
+                self._lire_arret(self.appareils[a["id"]], a)
         elif d["genre"] == "etat":
             vars(self.appareils[d["appareil"]]).update(etat=d["etat"], depuis=d["depuis"], mesure=d["mesure"])
+            self._lire_arret(self.appareils[d["appareil"]], d)
         elif d["genre"] == "historique":
             self.appareils[d["appareil"]].points = d["points"]
         elif d["genre"] == "resultat" and d["id"] == "1":

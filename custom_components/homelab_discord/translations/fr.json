@@ -67,7 +67,7 @@
             "entite": "Appareil"
           },
           "data_description": {
-            "entite": "Prise, lampe, ventilateur, interrupteur virtuel ou capteur."
+            "entite": "Prise, lampe, ventilateur, interrupteur virtuel, capteur, ou état d'un ordinateur (composant « Ordinateur »)."
           }
         },
         "commandes": {
@@ -92,6 +92,26 @@
           "data_description": {
             "mesure": "Facultatif : sert à la courbe et à la consommation du jour.",
             "actions": "Rien de coché : l'appareil est seulement montré."
+          }
+        },
+        "ordinateur": {
+          "title": "{nom}",
+          "description": "Ses boutons et sa consommation sont retrouvés tout seuls. Éteindre est un arrêt propre, jamais une coupure de sa prise. Le bot ne peut demander que les commandes cochées ici.",
+          "data": {
+            "actions": "Commandes acceptées depuis Discord"
+          },
+          "data_description": {
+            "actions": "Rien de coché : l'ordinateur est seulement montré."
+          }
+        },
+        "modifier_ordinateur": {
+          "title": "{nom}",
+          "description": "Ses boutons et sa consommation sont retrouvés tout seuls. Éteindre est un arrêt propre, jamais une coupure de sa prise. Le bot ne peut demander que les commandes cochées ici.",
+          "data": {
+            "actions": "Commandes acceptées depuis Discord"
+          },
+          "data_description": {
+            "actions": "Rien de coché : l'ordinateur est seulement montré."
           }
         }
       },

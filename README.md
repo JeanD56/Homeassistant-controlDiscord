@@ -9,9 +9,18 @@ part, non publié : sans lui, ou un service qui respecte l'[API attendue](#api-a
 - **Appareils** choisis un par un : le bot peut montrer leur état et leur puissance dans un message Discord tenu à jour, avec des
   boutons pour les allumer et les éteindre.
 
-Home Assistant 2026.3 ou plus récent ; bot 1.2.0 ou plus récent (1.3.0 pour les appareils).
+Home Assistant 2026.3 ou plus récent ; bot 1.2.0 ou plus récent (1.3.0 pour les appareils, 1.5.0 pour les ordinateurs).
 
-## Installer avec HACS
+## Installer
+
+Home Assistant 2026.11 ou plus récent :
+
+1. **Paramètres → Marketplace**, puis l'ajout par lien (en haut à droite) : `https://github.com/JeanD56/Homeassistant-controlDiscord`.
+2. Installer **Bot Discord du homelab**, redémarrer Home Assistant, puis suivre l'étape 3 ci-dessous.
+
+Les nouvelles versions apparaissent dans **Paramètres → Mises à jour** ; redémarrer après chacune. Ce qui venait de HACS y est repris.
+
+Versions plus anciennes, avec HACS :
 
 [![Ouvrir dans HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=JeanD56&repository=Homeassistant-controlDiscord&category=integration)
 
@@ -37,7 +46,7 @@ Si le bot ne répond pas, l'action échoue et la notification est perdue : elle 
 
 Un blueprint d'automatisation envoie en plus l'état d'avant :
 [l'importer](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FJeanD56%2FHomeassistant-controlDiscord%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fhomelab%2Fnotifier_discord.yaml).
-HACS ne l'installe pas.
+Ni le Marketplace ni HACS ne l'installent.
 
 ### Appareils
 
@@ -46,6 +55,9 @@ existe, et les commandes acceptées. Le message Discord (salon, contenu, qui peu
 
 - Home Assistant ouvre la liaison : le bot n'a ni son adresse ni un jeton d'accès.
 - Seuls les appareils ajoutés sont envoyés au bot, et seules leurs commandes cochées sont exécutées. Chacune est écrite dans le journal.
+- **Ordinateurs** (composant « Ordinateur », bot 1.5.0) : choisir le capteur d'état de l'ordinateur ; ses boutons et sa puissance sont
+  retrouvés. Éteindre appuie sur son bouton d'arrêt propre, jamais sur sa prise. Mettre le bot à jour d'abord : un plus ancien
+  afficherait « Éteint » pour un ordinateur qui ne répond pas.
 - L'enregistreur (`recorder`), s'il est actif, fournit les mesures des dernières 24 heures.
 
 ## API attendue du bot
@@ -61,8 +73,8 @@ HTTP, en-tête `Authorization: Bearer <jeton>` ; `401` si le jeton est faux.
 
   | Sens | `genre` | Contenu |
   |---|---|---|
-  | HA → bot | `appareils` | liste complète `appareils` : `id`, `nom`, `piece`, `sorte` (domaine), `unite`, `actions` (`allumer`, `eteindre`), et les champs d'`etat` |
-  | HA → bot | `etat` | `appareil` (id), `etat`, `depuis`, `mesure` (nombre ou `null`), `instant` |
+  | HA → bot | `appareils` | liste complète `appareils` : `id`, `nom`, `piece`, `sorte` (domaine, ou `ordinateur`), `unite`, `actions` (`allumer`, `eteindre`), et les champs d'`etat` |
+  | HA → bot | `etat` | `appareil` (id), `etat`, `depuis`, `mesure` (nombre ou `null`), `instant` ; ordinateur : `etat` vaut `on`, `off` ou `ne_repond_pas`, et `arret` (facultatif) `null` ou `{"instant", "resultat"}`, avec `resultat` à `null` (en cours), `reussi`, `annule`, `refuse`, `trop_long` ou `injoignable` |
   | HA → bot | `historique` | `appareil`, `points` : `[[instant, mesure], …]` |
   | bot → HA | `commande` | `id`, `appareil`, `action`, `auteur` (`id`, `nom`) |
   | HA → bot | `resultat` | `id` de la commande, `reussi`, `erreur` |

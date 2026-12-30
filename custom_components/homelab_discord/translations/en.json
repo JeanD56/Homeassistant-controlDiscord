@@ -67,7 +67,7 @@
             "entite": "Device"
           },
           "data_description": {
-            "entite": "Switch, light, fan, toggle helper or sensor."
+            "entite": "Plug, light, fan, virtual switch, sensor, or the status of a computer (“Ordinateur” component)."
           }
         },
         "commandes": {
@@ -92,6 +92,26 @@
           "data_description": {
             "mesure": "Optional: used for the chart and today's consumption.",
             "actions": "Nothing ticked: the device is only shown."
+          }
+        },
+        "ordinateur": {
+          "title": "{nom}",
+          "description": "Its buttons and power reading are found automatically. Turning it off is a clean shutdown, never a power cut at its plug. The bot can only request the commands ticked here.",
+          "data": {
+            "actions": "Commands accepted from Discord"
+          },
+          "data_description": {
+            "actions": "Nothing ticked: the computer is only shown."
+          }
+        },
+        "modifier_ordinateur": {
+          "title": "{nom}",
+          "description": "Its buttons and power reading are found automatically. Turning it off is a clean shutdown, never a power cut at its plug. The bot can only request the commands ticked here.",
+          "data": {
+            "actions": "Commands accepted from Discord"
+          },
+          "data_description": {
+            "actions": "Nothing ticked: the computer is only shown."
           }
         }
       },
