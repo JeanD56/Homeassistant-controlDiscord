@@ -13,3 +13,5 @@ CONF_ENTITE = "entite"               # entité affichée et commandée
 CONF_MESURE = "mesure"               # capteur de la courbe (l'entité elle-même pour un capteur), ou absent
 CONF_ACTIONS = "actions"             # commandes acceptées depuis Discord
 COMMANDABLES = ["switch", "light", "fan", "input_boolean"]
+# Composant « Ordinateur » : son capteur d'état se choisit comme un appareil, ses boutons et sa puissance sont retrouvés.
+DOMAINE_ORDINATEUR = "ordinateur"
